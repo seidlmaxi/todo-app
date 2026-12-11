@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Todo App – Docker Swarm</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      display: flex;
+      justify-content: center;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }
+    .container { width: 100%; max-width: 600px; }
+    h1 { color: #2d3748; margin-bottom: 1.5rem; font-size: 1.8rem; }
+    .badge {
+      display: inline-block;
+      background: #4299e1;
+      color: white;
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+    .input-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 0.6rem 0.8rem;
+      border: 1px solid #cbd5e0;
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+    button {
+      padding: 0.6rem 1.2rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .btn-add { background: #48bb78; color: white; }
+    .btn-add:hover { background: #38a169; }
+    .btn-delete { background: #fc8181; color: white; font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+    .btn-done { background: #90cdf4; color: #2b6cb0; font-size: 0.8rem; padding: 0.3rem 0.7rem; }
+    ul { list-style: none; }
+    li {
+      background: white;
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    li.done .title { text-decoration: line-through; color: #a0aec0; }
+    .title { flex: 1; }
+    .actions { display: flex; gap: 0.4rem; }
+    #status { font-size: 0.85rem; color: #718096; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Todo App <span class="badge">Docker Swarm</span></h1>
+    <div id="status">Betöltés...</div>
+    <div class="input-row">
+      <input type="text" id="newTodo" placeholder="Új feladat..." />
+      <button class="btn-add" onclick="addTodo()">Hozzáad</button>
+    </div>
+    <ul id="todoList"></ul>
+  </div>
+
+  <script>
+    const API = "/api/todos";
+
+    async function load() {
+      try {
+        const res = await fetch(API);
+        const todos = await res.json();
+        document.getElementById("status").textContent = `${todos.length} feladat`;
+        const ul = document.getElementById("todoList");
+        ul.innerHTML = "";
+        todos.forEach(t => {
+          const li = document.createElement("li");
+          if (t.done) li.classList.add("done");
+          li.innerHTML = `
+            <span class="title">${escHtml(t.title)}</span>
+            <div class="actions">
+              <button class="btn-done" onclick="toggleDone('${t._id}', ${!t.done})">${t.done ? "Visszavon" : "Kész"}</button>
+              <button class="btn-delete" onclick="deleteTodo('${t._id}')">Töröl</button>
+            </div>`;
+          ul.appendChild(li);
+        });
+      } catch (e) {
+        document.getElementById("status").textContent = "Hiba a backend elérésénél";
+      }
+    }
+
+    async function addTodo() {
+      const input = document.getElementById("newTodo");
+      const title = input.value.trim();
+      if (!title) return;
+      await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title })
+      });
+      input.value = "";
+      load();
+    }
+
+    async function toggleDone(id, done) {
+      await fetch(`${API}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ done })
+      });
+      load();
+    }
+
+    async function deleteTodo(id) {
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      load();
+    }
+
+    function escHtml(str) {
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    document.getElementById("newTodo").addEventListener("keydown", e => {
+      if (e.key === "Enter") addTodo();
+    });
+
+    load();
+  </script>
+</body>
+</html>

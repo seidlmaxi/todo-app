@@ -1,0 +1,84 @@
+version: "3.8"
+
+services:
+
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - todo_net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      placement:
+        constraints:
+          - node.role == manager
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  backend:
+    # Csere: sajat_dockerhub_felhasznalo/todo-backend:1.0
+    image: todo-backend:1.0
+    environment:
+      MONGO_URI: mongodb://mongo:27017/tododb
+    networks:
+      - todo_net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      - mongo
+
+  frontend:
+    # Csere: sajat_dockerhub_felhasznalo/todo-frontend:1.0
+    image: todo-frontend:1.0
+    ports:
+      - "8080:80"
+    networks:
+      - todo_net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: rollback
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  todo_net:
+    driver: overlay
+    attachable: true
+
+volumes:
+  mongo_data:
+    driver: local

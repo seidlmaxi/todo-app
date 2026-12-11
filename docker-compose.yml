@@ -1,0 +1,57 @@
+version: "3.8"
+
+services:
+
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - todo_net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  backend:
+    build: ./backend
+    image: todo-backend:1.0
+    environment:
+      MONGO_URI: mongodb://mongo:27017/tododb
+    networks:
+      - todo_net
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    build: ./frontend
+    image: todo-frontend:1.0
+    ports:
+      - "8080:80"
+    networks:
+      - todo_net
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  todo_net:
+    driver: bridge
+
+volumes:
+  mongo_data:
+    driver: local
