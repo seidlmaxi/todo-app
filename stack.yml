@@ -25,8 +25,7 @@ services:
       start_period: 20s
 
   backend:
-    # Csere: sajat_dockerhub_felhasznalo/todo-backend:1.0
-    image: todo-backend:1.0
+    image: seidlmaxi/todo-backend:1.0
     environment:
       MONGO_URI: mongodb://mongo:27017/tododb
     networks:
@@ -51,8 +50,7 @@ services:
       - mongo
 
   frontend:
-    # Csere: sajat_dockerhub_felhasznalo/todo-frontend:1.0
-    image: todo-frontend:1.0
+    image: seidlmaxi/todo-frontend:1.0
     ports:
       - "8080:80"
     networks:
